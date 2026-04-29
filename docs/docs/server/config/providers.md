@@ -80,6 +80,57 @@ For example:
 deepseek,deepseek-chat
 ```
 
+## Codex (ChatGPT-Plus) OAuth Provider
+
+Users with a ChatGPT-Plus / Pro subscription can route requests to OpenAI's
+Codex backend (the same `/v1/responses`-shaped endpoint that powers the
+official Codex CLI) instead of using a paid OpenAI API key. Authentication
+goes through OAuth2 PKCE against `auth.openai.com`; tokens are cached on
+disk and auto-refreshed.
+
+This requires the
+[`@rajivpoddar/transformer-codex-oauth`](https://www.npmjs.com/package/@rajivpoddar/transformer-codex-oauth)
+external transformer. After `pnpm add @rajivpoddar/transformer-codex-oauth`,
+authenticate once:
+
+```bash
+npx codex-oauth-cli login
+# or, on a headless host:
+npx codex-oauth-cli login --device
+```
+
+Then wire the provider in `~/.claude-code-router/config.json`:
+
+```json
+{
+  "transformers": [
+    {
+      "path": "@rajivpoddar/transformer-codex-oauth",
+      "options": { "refresh_margin_s": 300 }
+    }
+  ],
+  "Providers": [
+    {
+      "name": "codex",
+      "api_base_url": "https://chatgpt.com/backend-api/codex/responses",
+      "api_key": "oauth-managed",
+      "models": ["gpt-5", "gpt-5-pro", "gpt-5.5"],
+      "transformer": {
+        "use": ["openai-responses", "codex-oauth"]
+      }
+    }
+  ]
+}
+```
+
+`openai-responses` reshapes the unified body into the Responses API format;
+`codex-oauth` injects the Bearer token + ChatGPT-account headers and overrides
+the upstream URL to `https://chatgpt.com/backend-api/codex/responses`.
+
+See the package README for the full options reference and known limitations
+(notably, no mid-stream 401 retry — the transformer refreshes proactively
+within a 5-minute margin).
+
 ## Next Steps
 
 - [Routing Configuration](/docs/config/routing) - Configure how requests are routed
